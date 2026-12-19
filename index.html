@@ -7,130 +7,113 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%230071E3'/%3E%3Cstop offset='.4' stop-color='%23A259FF'/%3E%3Cstop offset='.7' stop-color='%23FF5F6D'/%3E%3Cstop offset='1' stop-color='%23FFC371'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3C/svg%3E">
 <style>
-  /* The same look as the Atlas panel on the PSG Gallery site: its colours, its type and its ring. */
-  :root{--ink:#1D1D1F;--muted:#6E6E73;--line:#E3E3E8;--soft:#F5F5F7;--bg:#FFFFFF;--blue:#0071E3;
+  /* Liquid glass, in Atlas's colours: soft colour light behind frosted glass panels with a bright edge. */
+  :root{--ink:#1D1D1F;--muted:rgba(29,29,31,.62);--blue:#0071E3;
     --ring:conic-gradient(from 0deg,#0071E3,#A259FF,#FF5F6D,#FFC371,#0071E3);
+    --glass:rgba(255,255,255,.34);--glass-strong:rgba(255,255,255,.55);--edge:rgba(255,255,255,.75);--edge-low:rgba(255,255,255,.18);
+    --shade:0 10px 30px rgba(31,38,80,.14),0 1px 2px rgba(31,38,80,.08);
+    --base:#EEF0F7;
     --font:"SF Pro Display","SF Pro Text",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Inter,Helvetica,Arial,sans-serif}
-  @media (prefers-color-scheme: dark){:root{--ink:#F5F5F7;--muted:#A1A1A6;--line:#2C2C2E;--soft:#1C1C1E;--bg:#000000;--blue:#0A84FF}}
+  @media (prefers-color-scheme: dark){:root{--ink:#F5F5F7;--muted:rgba(245,245,247,.62);--blue:#0A84FF;
+    --glass:rgba(40,40,46,.38);--glass-strong:rgba(60,60,68,.5);--edge:rgba(255,255,255,.28);--edge-low:rgba(255,255,255,.06);
+    --shade:0 10px 30px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3);--base:#07070A}}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased}
-  main{display:flex;flex-direction:column;height:100%;padding:14px 18px 12px}
+  html,body{margin:0;height:100%;color:var(--ink);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased;background:var(--base);overflow:hidden}
+  /* The light behind the glass: four slow-moving blobs in the colours of Atlas's ring. */
+  .sky{position:fixed;inset:-20%;z-index:0;filter:blur(46px) saturate(140%);opacity:.9}
+  .sky i{position:absolute;border-radius:50%;animation:drift 18s ease-in-out infinite alternate}
+  .sky i:nth-child(1){width:55%;height:55%;left:2%;top:8%;background:#0071E3;opacity:.45}
+  .sky i:nth-child(2){width:50%;height:50%;right:0;top:0;background:#A259FF;opacity:.45;animation-duration:22s}
+  .sky i:nth-child(3){width:48%;height:48%;left:28%;bottom:0;background:#FF5F6D;opacity:.38;animation-duration:20s}
+  .sky i:nth-child(4){width:40%;height:40%;right:6%;bottom:10%;background:#FFC371;opacity:.45;animation-duration:24s}
+  @keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(6%,-5%) scale(1.12)}}
+  .glass{position:relative;background:var(--glass);-webkit-backdrop-filter:blur(28px) saturate(185%);backdrop-filter:blur(28px) saturate(185%);
+    border:1px solid var(--edge-low);box-shadow:inset 0 1px 0 var(--edge),inset 0 -1px 0 var(--edge-low),var(--shade)}
+  /* A thin bright sheen along the top edge, like light on curved glass. */
+  .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.38) 0%,rgba(255,255,255,0) 38%);mix-blend-mode:soft-light}
+
+  main{position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:12px;gap:10px}
+  .card{flex:1;display:flex;flex-direction:column;border-radius:26px;padding:14px 16px 12px;min-height:0}
   header{display:flex;align-items:center;gap:10px}
   .orb{flex:none;width:22px;height:22px;border-radius:50%;background:var(--ring);-webkit-mask:radial-gradient(circle,transparent 45%,#000 47%);mask:radial-gradient(circle,transparent 45%,#000 47%)}
   .title{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
   .title b{font-size:17px;font-weight:650;letter-spacing:-.02em}
   .title small{font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  select{font:inherit;font-size:13px;font-weight:500;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 26px 6px 12px;max-width:150px;
-    appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236E6E73' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
-  select:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .x{flex:none;width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;color:var(--ink);font-size:17px;line-height:1;display:grid;place-items:center}
 
-  .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:0;padding:6px 0}
-  /* The mic is Atlas's ring. It turns while Atlas listens and swells with the voice. */
-  .mic{flex:none;position:relative;width:92px;height:92px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer;color:var(--ink);-webkit-tap-highlight-color:transparent}
-  .mic .ring{position:absolute;inset:0;border-radius:50%;background:var(--ring);-webkit-mask:radial-gradient(circle,transparent 60%,#000 62%);mask:radial-gradient(circle,transparent 60%,#000 62%);transition:transform .12s ease-out}
-  .mic .glow{position:absolute;inset:6px;border-radius:50%;background:var(--ring);filter:blur(18px);opacity:0;transition:opacity .3s,transform .12s ease-out}
-  .mic .core{position:absolute;inset:13px;border-radius:50%;background:var(--soft);display:grid;place-items:center;transition:background .2s}
-  .mic:hover .core{background:var(--line)}
+  .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:0}
+  /* The mic: a glass sphere inside Atlas's ring. It turns while listening and swells with the voice. */
+  .mic{flex:none;position:relative;width:96px;height:96px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer;color:var(--ink);-webkit-tap-highlight-color:transparent}
+  .mic .glow{position:absolute;inset:4px;border-radius:50%;background:var(--ring);filter:blur(20px);opacity:.25;transition:opacity .3s,transform .12s ease-out}
+  .mic .ring{position:absolute;inset:0;border-radius:50%;background:var(--ring);-webkit-mask:radial-gradient(circle,transparent 61%,#000 63%);mask:radial-gradient(circle,transparent 61%,#000 63%);transition:transform .12s ease-out}
+  .mic .core{position:absolute;inset:12px;border-radius:50%;display:grid;place-items:center;background:var(--glass-strong)}
+  .mic .core svg{position:relative}
   .mic.on .ring{animation:spin 2.4s linear infinite}
-  .mic.on .glow{opacity:.35}
+  .mic.on .glow{opacity:.5}
   .mic.busy .ring{animation:spin .9s linear infinite}
   .mic.busy .core svg{opacity:.35}
-  .mic:disabled{cursor:default;opacity:.5}
-  /* With the text box showing, the ring is smaller so everything fits the small window. */
-  main.typing .mic{width:66px;height:66px}
-  main.typing .mic .core{inset:9px}
-  main.typing .stage{flex-direction:row;gap:14px;justify-content:flex-start;flex:none;padding:12px 0 10px}
-  main.typing .state{text-align:left}
+  .mic:disabled{cursor:default;opacity:.55}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .state{margin:0;font-size:14px;font-weight:500;text-align:center;min-height:21px;max-width:340px}
-  .state.live{color:transparent;background:linear-gradient(90deg,var(--muted) 0%,var(--ink) 45%,var(--muted) 90%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;animation:shine 2.2s linear infinite}
-  @keyframes shine{from{background-position:120% 0}to{background-position:-100% 0}}
-  .state .warn{display:inline-block;color:#8A5A00;background:#FFF4DE;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:500}
-  @media (prefers-color-scheme: dark){.state .warn{color:#FFD58A;background:#3A2A0A}}
+  .state{margin:0;font-size:14px;font-weight:600;text-align:center;min-height:21px;max-width:340px}
+  .state .warn{display:inline-block;font-weight:500;font-size:13px;padding:8px 12px;border-radius:14px;background:rgba(255,159,10,.22)}
+  .heard{margin:0;font-size:13px;color:var(--muted);text-align:center;max-width:340px;min-height:19px;max-height:58px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 
-  textarea{flex:1;width:100%;min-height:56px;resize:none;font:inherit;font-size:15px;line-height:1.45;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:10px 14px;outline:none}
-  textarea[hidden]{display:none}
-  .row{display:flex;gap:8px;margin-top:10px}
-  .row button{flex:1;font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:10px 14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-  .row .go{background:var(--blue);color:#fff;border-color:var(--blue)}
-  .row .go:disabled{opacity:.35;cursor:default}
-  .note{margin:8px 0 0;font-size:12px;color:var(--muted);text-align:center}
-  @media (prefers-reduced-motion: reduce){.mic.on .ring,.mic.busy .ring,.state.live{animation:none}.state.live{color:var(--ink);background:none}}
+  .row{display:flex;gap:8px}
+  .row button{flex:1;font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:11px 14px;cursor:pointer;color:var(--ink);border:1px solid var(--edge-low)}
+  .row .go{background:rgba(0,113,227,.88);color:#fff;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px rgba(0,113,227,.3);border-color:rgba(255,255,255,.2)}
+  .row .go:disabled{opacity:.45;cursor:default;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+  .note{margin:0;font-size:11.5px;color:var(--muted);text-align:center;font-weight:500}
+  button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){.sky i,.mic.on .ring,.mic.busy .ring{animation:none}}
 </style>
 </head>
 <body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main>
-  <header>
-    <span class="orb" aria-hidden="true"></span>
-    <span class="title"><b>Atlas</b><small id="sub">Speak in any Indian language</small></span>
-    <select id="lang" aria-label="Language you are speaking">
-      <option value="auto">Any language</option>
-      <option value="en-IN">English (India)</option>
-      <option value="hi-IN">हिन्दी Hindi</option>
-      <option value="bn-IN">বাংলা Bengali</option>
-      <option value="mr-IN">मराठी Marathi</option>
-      <option value="te-IN">తెలుగు Telugu</option>
-      <option value="ta-IN">தமிழ் Tamil</option>
-      <option value="gu-IN">ગુજરાતી Gujarati</option>
-      <option value="ur-IN">اردو Urdu</option>
-      <option value="kn-IN">ಕನ್ನಡ Kannada</option>
-      <option value="or-IN">ଓଡ଼ିଆ Odia</option>
-      <option value="ml-IN">മലയാളം Malayalam</option>
-      <option value="pa-IN">ਪੰਜਾਬੀ Punjabi</option>
-      <option value="as-IN">অসমীয়া Assamese</option>
-    </select>
-  </header>
-  <div class="stage">
-    <button class="mic" id="mic" type="button" aria-label="Start speaking" aria-pressed="false">
-      <span class="glow" id="glow"></span><span class="ring" id="ring"></span>
-      <span class="core"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span>
-    </button>
-    <p class="state" id="state" role="status" aria-live="polite">Starting the mic…</p>
-  </div>
-  <textarea id="text" hidden placeholder="Your words appear here as you speak. You can correct them before sending."></textarea>
-  <div class="row"><button type="button" id="cancel">Cancel</button><button type="button" class="go" id="send" disabled>Send to Atlas</button></div>
-  <p class="note" id="note">Stop talking for 2 seconds and Atlas takes it from there. Nothing is kept here.</p>
+  <section class="card glass">
+    <header>
+      <span class="orb" aria-hidden="true"></span>
+      <span class="title"><b>Atlas</b><small id="sub">Ask your question</small></span>
+      <button class="x glass" id="cancel" type="button" aria-label="Close">&#215;</button>
+    </header>
+    <div class="stage">
+      <button class="mic" id="mic" type="button" aria-label="Start speaking" aria-pressed="false">
+        <span class="glow" id="glow"></span><span class="ring" id="ring"></span>
+        <span class="core glass"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span>
+      </button>
+      <p class="state" id="state" role="status" aria-live="polite">Starting the mic…</p>
+      <p class="heard" id="heard"></p>
+    </div>
+  </section>
+  <div class="row"><button type="button" class="go" id="send" disabled>Send to Atlas</button></div>
+  <p class="note" id="note">Speak in English. Stop for 2 seconds and Atlas takes it from there. Nothing is kept here.</p>
 </main>
 <script>
 // A small window that Atlas, the assistant on the PSG Gallery site, opens. Pages inside Google Sites and Apps Script
-// are not allowed to use the microphone, so the listening happens here and the result goes back to Atlas.
-//
-// Two ways of listening:
-// 1. "Any language" (the default). The voice is recorded here as plain sound and handed to Atlas, which sends it to
-//    Gemini 3.5 Transcribe. That model detects the language by itself, including a person who mixes Hindi or Tamil
-//    with English in one sentence, and Atlas then puts the words into English for its search.
-// 2. One chosen language. The browser's own speech recognition writes the words live, so they can be corrected
-//    before sending. If the browser cannot do that language, this window switches to way 1 for it.
-// Nothing is stored. Sound and text go only to the Atlas page that opened this window.
+// are not allowed to use the microphone, so the listening happens here and the voice goes back to Atlas.
+// The voice is recorded as plain 16 kHz sound and handed to Atlas, whose server writes it down with Gemini 3.5
+// Transcribe in Indian English, with client and product names given to it so they are spelt right.
+// While you speak, the browser's own speech recognition shows a rough preview of the words, if it can.
+// Nothing is stored. The sound goes only to the Atlas page that opened this window.
 (function(){
   const $ = id => document.getElementById(id);
   const hash = new URLSearchParams(location.hash.slice(1));
   const back = hash.get('o') || '';
   const okBack = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(back);
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const PAUSE = 2000, MAX_MS = 60000, WAIT_MS = 12000, RATE = 16000;
-  const text = $('text'), mic = $('mic'), state = $('state');
-  const store = {get(k){try{return localStorage.getItem(k);}catch(e){return null;}}, set(k, v){try{localStorage.setItem(k, v);}catch(e){}}};
-  if(store.get('psg-voice-lang2')) $('lang').value = store.get('psg-voice-lang2');
-  if(hash.get('lang')) $('lang').value = hash.get('lang');
-  if(!$('lang').value) $('lang').value = 'auto';
-  const noBrowser = new Set();   // languages this browser said it cannot write
-
-  const say = (msg, live) => {state.textContent = msg; state.classList.toggle('live', !!live);};
-  const warn = msg => {state.classList.remove('live'); state.innerHTML = '<span class="warn"></span>'; state.firstChild.textContent = msg;};
-  const live = () => $('lang').value !== 'auto' && SR && !noBrowser.has($('lang').value);
-  function look(){
-    const l = live();
-    text.hidden = !l; document.querySelector('main').classList.toggle('typing', l);
-    $('send').disabled = l ? !text.value.trim() : !recording;
-    $('sub').textContent = $('lang').value === 'auto' ? 'Speak in any Indian language' : 'Speaking ' + $('lang').selectedOptions[0].textContent.replace(/^\S+\s(?=[A-Z])/, '');
-    $('note').textContent = l ? 'Stop talking for 2 seconds and your words go to Atlas. Type in the box to correct them first.' : 'Stop talking for 2 seconds and Atlas takes it from there. Nothing is kept here.';
+  // "req" mode: describing a PSG request takes longer and has natural pauses, so Atlas waits a little longer.
+  const REQ = hash.get('m') === 'req';
+  const PAUSE = REQ ? 3000 : 2000, MAX_MS = REQ ? 120000 : 60000, WAIT_MS = 12000, RATE = 16000;
+  const mic = $('mic'), state = $('state'), heard = $('heard');
+  const say = msg => {state.textContent = msg;};
+  const warn = msg => {state.innerHTML = '<span class="warn"></span>'; state.firstChild.textContent = msg;};
+  if(REQ){
+    $('sub').textContent = 'Describe your PSG request';
+    $('note').textContent = 'Speak in English: client, what you need, by when, deal stage, who will see it. Stop for 3 seconds to send.';
   }
+  if(!okBack || !window.opener){warn('Open this from the mic button in Atlas on the PSG Gallery site.'); mic.disabled = true; return;}
 
-  if(!okBack || !window.opener){warn('Open this from the mic button in Atlas on the PSG Gallery site.'); mic.disabled = true; $('lang').disabled = true; return;}
-
-  // ---------- Way 1: record the voice and let Atlas write it down ----------
-  let ctx = null, stream = null, node = null, recording = false, chunks = [], pre = [], heard = false, lastVoice = 0, began = 0, floor = 0.004, raf = 0, an = null;
+  let ctx = null, stream = null, node = null, an = null, raf = 0, recording = false, chunks = [], pre = [], voiced = false, lastVoice = 0, began = 0, floor = 0.004;
   async function record(){
     try{
       stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
@@ -143,48 +126,57 @@
     an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
     node = ctx.createScriptProcessor(4096, 1, 1);
     src.connect(node); node.connect(ctx.destination);
-    chunks = []; pre = []; heard = false; began = Date.now(); lastVoice = 0; floor = 0.004;
+    chunks = []; pre = []; voiced = false; began = Date.now(); lastVoice = 0; floor = 0.004; heard.textContent = '';
     node.onaudioprocess = e => {
       if(!recording) return;
       const d = new Float32Array(e.inputBuffer.getChannelData(0));
       let s = 0; for(let i = 0; i < d.length; i++) s += d[i] * d[i];
       const rms = Math.sqrt(s / d.length), now = Date.now();
-      if(!heard) floor = floor * 0.9 + Math.min(rms, 0.05) * 0.1;
-      const voice = rms > Math.max(0.012, floor * 3);
-      if(voice){lastVoice = now; if(!heard){heard = true; chunks = pre.slice(-3); say('Listening\u2026 stop for 2 seconds to send', true); look();}}
-      if(heard) chunks.push(d); else {pre.push(d); if(pre.length > 4) pre.shift();}
-      if(heard && now - lastVoice > PAUSE) finish();
-      else if(heard && now - began > MAX_MS) finish();
-      else if(!heard && now - began > WAIT_MS){stopRec(); warn('I did not hear anything. Tap the ring and speak.');}
+      if(!voiced) floor = floor * 0.9 + Math.min(rms, 0.05) * 0.1;
+      if(rms > Math.max(0.012, floor * 3)){lastVoice = now; if(!voiced){voiced = true; chunks = pre.slice(-3); $('send').disabled = false; say('Listening\u2026 stop for ' + PAUSE / 1000 + ' seconds to send');}}
+      if(voiced) chunks.push(d); else {pre.push(d); if(pre.length > 4) pre.shift();}
+      if(voiced && (now - lastVoice > PAUSE || now - began > MAX_MS)) finish();
+      else if(!voiced && now - began > WAIT_MS){stopRec(); warn('I did not hear anything. Tap the ring and speak.');}
     };
-    recording = true; on(true); say('Listening\u2026 speak now', true); look(); pulse();
+    recording = true; on(true); say('Listening\u2026 speak now'); pulse(); preview();
   }
-  // The ring swells with the voice.
   function pulse(){
     if(!an) return;
     const buf = new Uint8Array(an.fftSize); an.getByteTimeDomainData(buf);
     let p = 0; for(const v of buf) p = Math.max(p, Math.abs(v - 128));
     const k = Math.min(1, p / 70);
-    $('ring').style.transform = 'scale(' + (1 + k * 0.12).toFixed(3) + ')';
-    $('glow').style.transform = 'scale(' + (1 + k * 0.35).toFixed(3) + ')';
+    $('ring').style.transform = 'scale(' + (1 + k * 0.1).toFixed(3) + ')';
+    $('glow').style.transform = 'scale(' + (1 + k * 0.4).toFixed(3) + ')';
     raf = requestAnimationFrame(pulse);
+  }
+  // A rough live preview from the browser. Atlas uses the recording, not this text.
+  let sr = null;
+  function preview(){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR) return;
+    try{
+      sr = new SR(); sr.lang = 'en-IN'; sr.continuous = true; sr.interimResults = true;
+      let done = '';
+      sr.onresult = e => {let mid = ''; for(let i = e.resultIndex; i < e.results.length; i++){const t = e.results[i][0].transcript; if(e.results[i].isFinal) done += t + ' '; else mid += t;} heard.textContent = (done + mid).trim();};
+      sr.onerror = () => {}; sr.onend = () => {if(recording){try{sr.start();}catch(e){}}};
+      sr.start();
+    }catch(e){ sr = null; }
   }
   function stopRec(){
     recording = false; cancelAnimationFrame(raf); raf = 0;
+    try{sr && sr.stop();}catch(e){} sr = null;
     $('ring').style.transform = ''; $('glow').style.transform = '';
     try{node && node.disconnect();}catch(e){}
     try{stream && stream.getTracks().forEach(t => t.stop());}catch(e){}
     try{ctx && ctx.close();}catch(e){}
     node = null; stream = null; an = null;
-    on(false); look();
+    on(false); $('send').disabled = true;
   }
   function finish(){
     if(!recording) return;
     const rate = ctx.sampleRate, got = chunks; stopRec();
-    if(!heard || !got.length){warn('I did not hear anything. Tap the ring and speak.'); return;}
-    mic.classList.add('busy'); mic.disabled = true; say('Sending your voice to Atlas\u2026', true);
-    const wav = toWav(got, rate);
-    try{window.opener.postMessage({type: 'psg-voice-audio', audio: wav, mime: 'audio/wav', lang: $('lang').value}, back);}catch(e){}
+    if(!voiced || !got.length){warn('I did not hear anything. Tap the ring and speak.'); return;}
+    mic.classList.add('busy'); mic.disabled = true; say('Sending to Atlas\u2026');
+    try{window.opener.postMessage({type: 'psg-voice-audio', audio: toWav(got, rate), mime: 'audio/wav', lang: 'en-IN'}, back);}catch(e){}
     setTimeout(() => window.close(), 250);
   }
   // Plain 16 kHz mono WAV: every speech service reads it, and a 30-second question stays under 1 MB.
@@ -208,77 +200,13 @@
     for(let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(bin);
   }
-
-  // ---------- Way 2: the browser writes the words live in the chosen language ----------
-  let rec = null, listening = false, done = '', timer = null, edited = false;
-  const sync = () => {$('send').disabled = !text.value.trim();};
-  text.addEventListener('input', () => {done = text.value; edited = true; clearTimeout(timer); sync(); say('Correct the words, then tap Send to Atlas');});
-  function arm(){
-    clearTimeout(timer);
-    if(edited || !text.value.trim()) return;
-    timer = setTimeout(() => {if(!edited && text.value.trim()){say('Sending to Atlas\u2026', true); sendText();}}, PAUSE);
-  }
-  function write(){
-    rec = new SR();
-    rec.lang = $('lang').value; rec.continuous = true; rec.interimResults = true;
-    done = text.value ? text.value.replace(/\s*$/, ' ') : '';
-    rec.onresult = e => {
-      let fin = '', mid = '';
-      for(let i = e.resultIndex; i < e.results.length; i++){
-        const t = e.results[i][0].transcript;
-        if(e.results[i].isFinal) fin += t; else mid += t;
-      }
-      if(fin) done += fin.trim() + ' ';
-      text.value = (done + mid).replace(/\s+/g, ' ').trimStart();
-      sync(); arm();
-    };
-    rec.onerror = e => {
-      if(e.error === 'language-not-supported'){
-        // This browser cannot write the language, so Atlas's own listening takes over for it.
-        noBrowser.add($('lang').value); quiet(); look(); record(); return;
-      }
-      const why = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked. Allow it with the mic icon in the address bar, then tap the ring.'
-        : e.error === 'no-speech' ? 'I did not hear anything. Tap the ring and speak.'
-        : e.error === 'network' ? 'The browser could not reach its speech service. Choose \u201CAny language\u201D and try again.'
-        : 'Something went wrong (' + e.error + '). Tap the ring to try again.';
-      warn(why); quiet();
-    };
-    rec.onend = () => {if(listening){try{rec.start();}catch(e){quiet();}}};
-    try{rec.start(); listening = true;}catch(e){return;}
-    on(true); say('Listening\u2026 speak now', true);
-  }
-  function quiet(){
-    listening = false; if(rec){try{rec.stop();}catch(e){}}
-    on(false);
-    if(state.classList.contains('live')) say(text.value.trim() ? 'Check the words, then tap Send to Atlas' : 'Tap the ring and speak');
-  }
-  function sendText(){
-    clearTimeout(timer); quiet();
-    const t = text.value.trim(); if(!t) return;
-    try{window.opener.postMessage({type: 'psg-voice', text: t, lang: $('lang').value}, back);}catch(e){}
-    window.close();
-  }
-
-  // ---------- Shared ----------
-  function on(v){mic.classList.toggle('on', v); mic.setAttribute('aria-pressed', v ? 'true' : 'false'); mic.setAttribute('aria-label', v ? 'Stop' : 'Start speaking');}
-  const busy = () => listening || recording;
-  function start(){edited = false; if(live()) write(); else record();}
-  function stop(){
-    if(listening){clearTimeout(timer); edited = true; quiet();}
-    if(recording){if(heard) finish(); else {stopRec(); say('Tap the ring and speak');}}
-  }
-  mic.addEventListener('click', () => busy() ? stop() : start());
-  $('lang').addEventListener('change', () => {
-    store.set('psg-voice-lang2', $('lang').value);
-    if(listening){quiet();} if(recording){stopRec();}
-    text.value = ''; done = ''; look(); start();
-  });
-  $('send').addEventListener('click', () => {if(live()) sendText(); else finish();});
-  $('cancel').addEventListener('click', () => {clearTimeout(timer); if(listening) quiet(); if(recording) stopRec(); window.close();});
+  function on(v){mic.classList.toggle('on', v); mic.setAttribute('aria-pressed', v ? 'true' : 'false'); mic.setAttribute('aria-label', v ? 'Stop and send' : 'Start speaking');}
+  mic.addEventListener('click', () => {if(recording){if(voiced) finish(); else {stopRec(); say('Tap the ring and speak');}} else record();});
+  $('send').addEventListener('click', finish);
+  $('cancel').addEventListener('click', () => {if(recording) stopRec(); window.close();});
   document.addEventListener('keydown', e => {if(e.key === 'Escape') $('cancel').click();});
-  look();
   // Start listening straight away, so one tap on the mic in Atlas is enough.
-  setTimeout(start, 250);
+  setTimeout(record, 250);
 })();
 </script>
 </body>

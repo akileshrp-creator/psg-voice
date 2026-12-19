@@ -7,15 +7,12 @@ opens this page in its own window. It sends what it hears back only to the Atlas
 
 ## How it listens
 
-- **Any language (default).** The voice is recorded here as 16 kHz WAV and handed to Atlas. Atlas's server sends it to
-  Gemini 3.5 Transcribe, which detects the language on its own and follows a speaker who mixes languages in one
-  sentence (Hindi or Tamil with English, for example). Client and product names are passed to it as a word list so they
-  are spelt right. The words are then put into English for Atlas's search, and the person sees both.
-- **One chosen language.** The browser's own speech recognition (Chrome, Edge) writes the words live so they can be
-  corrected before sending. If the browser cannot do that language, the page switches to the first way for it.
+English only (Indian English), to match the PSG request form. The voice is recorded here as 16 kHz WAV and handed to
+Atlas. Atlas's server sends it to Gemini 3.5 Transcribe with client and product names as a word list, so they are
+spelt right. While you speak, the browser's own speech recognition shows a rough preview of the words.
 
-Languages offered: English (India), Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Odia, Malayalam,
-Punjabi, Assamese, plus "Any language".
+Opened with `#m=req`, the window is for describing a PSG request: it waits 3 seconds of silence instead of 2 and
+takes up to 2 minutes. Atlas then fills in the PSG request form (Tally) from what was said.
 
 ## Why this approach (checked 19 Dec 2026)
 
