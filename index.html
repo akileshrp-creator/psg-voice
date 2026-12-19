@@ -59,6 +59,15 @@
   .state .warn{display:inline-block;font-weight:500;font-size:13px;padding:8px 12px;border-radius:14px;background:rgba(255,159,10,.22)}
   .heard{margin:0;font-size:13px;color:var(--muted);text-align:center;max-width:340px;min-height:19px;max-height:58px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 
+  .q{margin:0;font-size:17px;font-weight:650;letter-spacing:-.015em;line-height:1.3;text-align:center;max-width:360px}
+  .q:empty{display:none}
+  .q small{display:block;margin-bottom:4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .q.pop{animation:pop .35s cubic-bezier(.2,.8,.2,1)}
+  @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+  .opts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:360px}
+  .opts:empty{display:none}
+  .opts button{font:inherit;font-size:12.5px;font-weight:600;border-radius:999px;padding:6px 11px;cursor:pointer;color:var(--ink);border:1px solid var(--edge-low);background:var(--glass-strong)}
+  .opts button:hover{border-color:var(--blue)}
   .row{display:flex;gap:8px}
   .row button{flex:1;font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:11px 14px;cursor:pointer;color:var(--ink);border:1px solid var(--edge-low)}
   .row .go{background:rgba(0,113,227,.88);color:#fff;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px rgba(0,113,227,.3);border-color:rgba(255,255,255,.2)}
@@ -82,8 +91,10 @@
         <span class="glow" id="glow"></span><span class="ring" id="ring"></span>
         <span class="core glass"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span>
       </button>
+      <p class="q" id="q" aria-live="polite"></p>
       <p class="state" id="state" role="status" aria-live="polite">Starting the mic…</p>
       <p class="heard" id="heard"></p>
+      <div class="opts" id="opts"></div>
     </div>
   </section>
   <div class="row"><button type="button" class="go" id="send" disabled>Send to Atlas</button></div>
@@ -113,38 +124,48 @@
   }
   if(!okBack || !window.opener){warn('Open this from the mic button in Atlas on the PSG Gallery site.'); mic.disabled = true; return;}
 
+  // Live mode: the window stays open while Atlas asks the request questions. After each answer the voice goes to Atlas,
+  // Atlas sends back the next question, it appears here, and listening starts again. One tap on the mic is enough for
+  // the whole request. For a normal question Atlas answers "done" and the window closes, as before.
   let ctx = null, stream = null, node = null, an = null, raf = 0, recording = false, chunks = [], pre = [], voiced = false, lastVoice = 0, began = 0, floor = 0.004;
-  async function record(){
+  let pause = PAUSE, waitFor = WAIT_MS, waiting = null, live = false;
+  async function open(){
+    if(stream) return true;
     try{
       stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
     }catch(e){
       warn(e && e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it with the mic icon in the address bar, then tap the ring.' : 'No microphone was found. Check that one is connected, then tap the ring.');
-      return;
+      return false;
     }
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     const src = ctx.createMediaStreamSource(stream);
     an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
     node = ctx.createScriptProcessor(4096, 1, 1);
     src.connect(node); node.connect(ctx.destination);
-    chunks = []; pre = []; voiced = false; began = Date.now(); lastVoice = 0; floor = 0.004; heard.textContent = '';
     node.onaudioprocess = e => {
       if(!recording) return;
       const d = new Float32Array(e.inputBuffer.getChannelData(0));
       let s = 0; for(let i = 0; i < d.length; i++) s += d[i] * d[i];
       const rms = Math.sqrt(s / d.length), now = Date.now();
       if(!voiced) floor = floor * 0.9 + Math.min(rms, 0.05) * 0.1;
-      if(rms > Math.max(0.012, floor * 3)){lastVoice = now; if(!voiced){voiced = true; chunks = pre.slice(-3); $('send').disabled = false; say('Listening\u2026 stop for ' + PAUSE / 1000 + ' seconds to send');}}
+      if(rms > Math.max(0.012, floor * 3)){lastVoice = now; if(!voiced){voiced = true; chunks = pre.slice(-3); $('send').disabled = false; say('Listening\u2026 stop for ' + (pause / 1000) + ' seconds to send');}}
       if(voiced) chunks.push(d); else {pre.push(d); if(pre.length > 4) pre.shift();}
-      if(voiced && (now - lastVoice > PAUSE || now - began > MAX_MS)) finish();
-      else if(!voiced && now - began > WAIT_MS){stopRec(); warn('I did not hear anything. Tap the ring and speak.');}
+      if(voiced && (now - lastVoice > pause || now - began > MAX_MS)) finish();
+      else if(!voiced && now - began > waitFor){hold(); warn(live ? 'Still there? Tap the ring when you are ready to answer.' : 'I did not hear anything. Tap the ring and speak.');}
     };
-    recording = true; on(true); say('Listening\u2026 speak now'); pulse(); preview();
+    pulse();
+    return true;
+  }
+  async function record(){
+    if(!(await open())) return;
+    chunks = []; pre = []; voiced = false; began = Date.now(); lastVoice = 0; floor = 0.004; heard.textContent = '';
+    recording = true; on(true); say('Listening\u2026 speak now'); preview();
   }
   function pulse(){
     if(!an) return;
     const buf = new Uint8Array(an.fftSize); an.getByteTimeDomainData(buf);
     let p = 0; for(const v of buf) p = Math.max(p, Math.abs(v - 128));
-    const k = Math.min(1, p / 70);
+    const k = recording ? Math.min(1, p / 70) : 0;
     $('ring').style.transform = 'scale(' + (1 + k * 0.1).toFixed(3) + ')';
     $('glow').style.transform = 'scale(' + (1 + k * 0.4).toFixed(3) + ')';
     raf = requestAnimationFrame(pulse);
@@ -152,33 +173,61 @@
   // A rough live preview from the browser. Atlas uses the recording, not this text.
   let sr = null;
   function preview(){
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR || sr) return;
     try{
       sr = new SR(); sr.lang = 'en-IN'; sr.continuous = true; sr.interimResults = true;
       let done = '';
       sr.onresult = e => {let mid = ''; for(let i = e.resultIndex; i < e.results.length; i++){const t = e.results[i][0].transcript; if(e.results[i].isFinal) done += t + ' '; else mid += t;} heard.textContent = (done + mid).trim();};
-      sr.onerror = () => {}; sr.onend = () => {if(recording){try{sr.start();}catch(e){}}};
+      sr.onerror = () => {}; sr.onend = () => {sr = null; if(recording) preview();};
       sr.start();
     }catch(e){ sr = null; }
   }
+  // Stop listening for now, but keep the mic open for the next question.
+  function hold(){
+    recording = false; try{sr && sr.stop();}catch(e){} sr = null;
+    on(false); $('send').disabled = true;
+  }
   function stopRec(){
-    recording = false; cancelAnimationFrame(raf); raf = 0;
-    try{sr && sr.stop();}catch(e){} sr = null;
+    hold(); cancelAnimationFrame(raf); raf = 0;
     $('ring').style.transform = ''; $('glow').style.transform = '';
     try{node && node.disconnect();}catch(e){}
     try{stream && stream.getTracks().forEach(t => t.stop());}catch(e){}
     try{ctx && ctx.close();}catch(e){}
-    node = null; stream = null; an = null;
-    on(false); $('send').disabled = true;
+    node = null; stream = null; an = null; ctx = null;
   }
   function finish(){
     if(!recording) return;
-    const rate = ctx.sampleRate, got = chunks; stopRec();
+    const rate = ctx.sampleRate, got = chunks; hold();
     if(!voiced || !got.length){warn('I did not hear anything. Tap the ring and speak.'); return;}
-    mic.classList.add('busy'); mic.disabled = true; say('Sending to Atlas\u2026');
-    try{window.opener.postMessage({type: 'psg-voice-audio', audio: toWav(got, rate), mime: 'audio/wav', lang: 'en-IN'}, back);}catch(e){}
-    setTimeout(() => window.close(), 250);
+    mic.classList.add('busy'); mic.disabled = true; say('Atlas is noting that\u2026'); $('opts').innerHTML = '';
+    try{window.opener.postMessage({type: 'psg-voice-audio', audio: toWav(got, rate), mime: 'audio/wav', lang: 'en-IN', live: true}, back);}catch(e){}
+    // If Atlas does not answer (an older page, or it was closed), the window closes as it used to.
+    clearTimeout(waiting); waiting = setTimeout(() => {stopRec(); window.close();}, 45000);
   }
+  function ready(){mic.classList.remove('busy'); mic.disabled = false;}
+  // Messages from Atlas: the next question, or "done".
+  window.addEventListener('message', e => {
+    if(e.origin !== back || !e.data) return;
+    const d = e.data;
+    if(d.type === 'psg-voice-next'){
+      clearTimeout(waiting); live = true; ready(); hold();
+      $('sub').textContent = 'Live \u00B7 answer each question as it comes';
+      $('note').textContent = 'Just answer out loud. Say "skip" for optional ones, or "stop" to end. Nothing is kept here.';
+      const q = $('q'); q.classList.remove('pop'); void q.offsetWidth;
+      q.innerHTML = ''; if(d.left){const sm = document.createElement('small'); sm.textContent = d.left === 1 ? 'Last question' : d.left + ' questions left'; q.appendChild(sm);}
+      q.appendChild(document.createTextNode(String(d.q || '').slice(0, 400))); q.classList.add('pop');
+      const op = $('opts'); op.innerHTML = '';
+      (Array.isArray(d.opts) ? d.opts : []).slice(0, 10).concat(d.skip ? ['Skip'] : []).forEach(t => {const b = document.createElement('button'); b.type = 'button'; b.textContent = String(t).slice(0, 60); b.addEventListener('click', () => {hold(); try{window.opener.postMessage({type: 'psg-voice', text: b.textContent, lang: 'en-IN', live: true}, back);}catch(e){} mic.classList.add('busy'); mic.disabled = true; say('Atlas is noting that\u2026'); op.innerHTML = ''; clearTimeout(waiting); waiting = setTimeout(() => {stopRec(); window.close();}, 45000);}); op.appendChild(b);});
+      pause = d.long ? 3000 : 2000; waitFor = 25000;
+      if(d.note) warn(d.note);
+      setTimeout(() => record().then(() => {if(d.note) warn(d.note + ' Listening\u2026');}), d.note ? 900 : 350);
+      return;
+    }
+    if(d.type === 'psg-voice-done'){
+      clearTimeout(waiting); hold(); ready(); $('opts').innerHTML = ''; $('q').textContent = '';
+      if(d.msg){say(d.msg); setTimeout(() => {stopRec(); window.close();}, 3500);} else {stopRec(); window.close();}
+    }
+  });
   // Plain 16 kHz mono WAV: every speech service reads it, and a 30-second question stays under 1 MB.
   function toWav(parts, rate){
     let n = 0; parts.forEach(p => n += p.length);
@@ -201,9 +250,9 @@
     return btoa(bin);
   }
   function on(v){mic.classList.toggle('on', v); mic.setAttribute('aria-pressed', v ? 'true' : 'false'); mic.setAttribute('aria-label', v ? 'Stop and send' : 'Start speaking');}
-  mic.addEventListener('click', () => {if(recording){if(voiced) finish(); else {stopRec(); say('Tap the ring and speak');}} else record();});
+  mic.addEventListener('click', () => {if(recording){if(voiced) finish(); else {hold(); say('Tap the ring and speak');}} else record();});
   $('send').addEventListener('click', finish);
-  $('cancel').addEventListener('click', () => {if(recording) stopRec(); window.close();});
+  $('cancel').addEventListener('click', () => {stopRec(); try{live && window.opener.postMessage({type: 'psg-voice-closed'}, back);}catch(e){} window.close();});
   document.addEventListener('keydown', e => {if(e.key === 'Escape') $('cancel').click();});
   // Start listening straight away, so one tap on the mic in Atlas is enough.
   setTimeout(record, 250);
