@@ -10,18 +10,19 @@
   @media (prefers-color-scheme: dark){:root{--ink:#F5F5F7;--muted:#A1A1A6;--line:#38383A;--soft:#1C1C1E;--bg:#000}}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif}
-  main{display:flex;flex-direction:column;height:100%;padding:18px 18px 16px;gap:12px}
+  main{display:flex;flex-direction:column;height:100%;padding:14px 16px 12px;gap:10px}
   header{display:flex;align-items:center;justify-content:space-between;gap:10px}
   h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
   select{font:inherit;font-size:13px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 10px}
-  .stage{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 2px}
-  .mic{width:84px;height:84px;border-radius:50%;border:0;cursor:pointer;background:var(--ink);color:var(--bg);display:grid;place-items:center;position:relative;transition:transform .15s}
+  .stage{display:flex;align-items:center;gap:14px;padding:2px 0}
+  .state{text-align:left;flex:1}
+  .mic{width:64px;height:64px;border-radius:50%;border:0;cursor:pointer;background:var(--ink);color:var(--bg);display:grid;place-items:center;position:relative;transition:transform .15s}
   .mic:active{transform:scale(.96)}
   .mic.on{background:var(--red);color:#fff}
   .mic.on::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--red);opacity:.5;animation:pulse 1.4s ease-out infinite}
   @keyframes pulse{from{transform:scale(.9);opacity:.6}to{transform:scale(1.25);opacity:0}}
   .state{font-size:13px;color:var(--muted);min-height:19px;text-align:center}
-  textarea{flex:1;min-height:120px;width:100%;resize:none;font:inherit;font-size:16px;line-height:1.5;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:12px 14px;outline:none}
+  textarea{flex:1;min-height:64px;width:100%;resize:none;font:inherit;font-size:16px;line-height:1.5;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:12px 14px;outline:none}
   textarea:focus{border-color:var(--muted)}
   .row{display:flex;gap:8px}
   .row button{flex:1;font:inherit;font-weight:600;border-radius:999px;padding:11px 14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -42,13 +43,13 @@
   </header>
   <div class="stage">
     <button class="mic" id="mic" type="button" aria-label="Start speaking" aria-pressed="false">
-      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
     </button>
-    <p class="state" id="state">Tap the mic and speak</p>
+    <p class="state" id="state">Starting the mic…</p>
   </div>
   <textarea id="text" placeholder="Your words appear here as you speak. You can correct them before sending."></textarea>
   <div class="row"><button type="button" id="cancel">Cancel</button><button type="button" class="go" id="send" disabled>Send to Atlas</button></div>
-  <p class="note">Speech is turned into text by your browser. Nothing is stored here.</p>
+  <p class="note">Stop talking for 2 seconds and your words go to Atlas. Nothing is stored here.</p>
 </main>
 <script>
 // A small window that the PSG Gallery assistant (Atlas) opens, because pages inside Google Sites and Apps Script are
@@ -75,10 +76,18 @@
     $('mic').disabled = true;
   }
 
-  let rec = null, on = false, done = '';
+  let rec = null, on = false, done = '', timer = null, edited = false;
+  const PAUSE = 2000;
   const text = $('text');
   const sync = () => {$('send').disabled = !text.value.trim();};
-  text.addEventListener('input', () => {done = text.value; sync();});
+  // Typing in the box means the person wants to correct the words, so the automatic send waits for the Send button.
+  text.addEventListener('input', () => {done = text.value; edited = true; clearTimeout(timer); sync(); $('state').textContent = 'Correct the words, then tap Send to Atlas';});
+  // After a pause of 2 seconds with words heard, the text goes to Atlas on its own and the window closes.
+  function arm(){
+    clearTimeout(timer);
+    if(edited || !text.value.trim()) return;
+    timer = setTimeout(() => {if(!edited && text.value.trim()){$('state').textContent = 'Sending to Atlas\u2026'; sendNow();}}, PAUSE);
+  }
 
   function start(){
     if(!SR) return;
@@ -93,7 +102,7 @@
       }
       if(fin) done += fin.trim() + ' ';
       text.value = (done + mid).replace(/\s+/g, ' ').trimStart();
-      sync();
+      sync(); arm();
     };
     rec.onerror = e => {
       const why = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked. Allow it in the address bar (the mic icon), then tap the mic again.'
@@ -105,22 +114,23 @@
     rec.onend = () => {if(on){try{rec.start();}catch(e){stop();}}};
     try{rec.start(); on = true;}catch(e){return;}
     $('mic').classList.add('on'); $('mic').setAttribute('aria-pressed', 'true'); $('mic').setAttribute('aria-label', 'Stop');
-    $('state').textContent = 'Listening\u2026 tap again to stop';
+    $('state').textContent = 'Listening\u2026 speak now';
   }
   function stop(){
     on = false; if(rec){try{rec.stop();}catch(e){}}
     $('mic').classList.remove('on'); $('mic').setAttribute('aria-pressed', 'false'); $('mic').setAttribute('aria-label', 'Start speaking');
-    if(/Listening/.test($('state').textContent)) $('state').textContent = text.value.trim() ? 'Check the text, then send it to Atlas' : 'Tap the mic and speak';
+    if(/Listening|Starting/.test($('state').textContent)) $('state').textContent = text.value.trim() ? 'Check the words, then tap Send to Atlas' : 'Tap the mic and speak';
   }
-  $('mic').addEventListener('click', () => on ? stop() : start());
+  $('mic').addEventListener('click', () => {if(on){clearTimeout(timer); edited = true; stop();} else {edited = false; start();}});
   $('lang').addEventListener('change', () => {try{localStorage.setItem('psg-voice-lang', $('lang').value);}catch(e){} if(on){stop(); start();}});
-  $('send').addEventListener('click', () => {
-    stop();
+  function sendNow(){
+    clearTimeout(timer); stop();
     const t = text.value.trim(); if(!t) return;
     try{window.opener.postMessage({type: 'psg-voice', text: t, lang: $('lang').value}, back);}catch(e){}
     window.close();
-  });
-  $('cancel').addEventListener('click', () => {stop(); window.close();});
+  }
+  $('send').addEventListener('click', sendNow);
+  $('cancel').addEventListener('click', () => {clearTimeout(timer); stop(); window.close();});
   // Start listening straight away, so one tap on the mic in Atlas is enough.
   if(SR) setTimeout(start, 250);
 })();
