@@ -312,6 +312,14 @@
   function close(){stopRec(); try{live && window.opener.postMessage({type: 'psg-voice-closed'}, back);}catch(e){} window.close();}
   $('cancel').addEventListener('click', close); $('end').addEventListener('click', close);
   document.addEventListener('keydown', e => {if(e.key === 'Escape') close();});
+  // If the Atlas page is reloaded or closed, this window can no longer reach it. Atlas keeps the chat or request where
+  // it was, so the window says so and closes; one tap on the mic in Atlas carries on from the same question.
+  const lost = setInterval(() => {
+    let gone = false; try{gone = !window.opener || window.opener.closed;}catch(e){gone = true;}
+    if(!gone) return;
+    clearInterval(lost); clearTimeout(waiting); clearTimeout(holdTimer); stopRec(); ready(); $('opts').innerHTML = '';
+    $('qcard').hidden = true; say('Atlas was reloaded. Your chat is safe: tap the mic in Atlas to carry on.'); setTimeout(() => window.close(), 4000);
+  }, 1500);
   // Start listening straight away, so one tap on the mic in Atlas is enough.
   setTimeout(record, 250);
 })();
