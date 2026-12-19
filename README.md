@@ -27,6 +27,6 @@ Punjabi, Assamese, plus "Any language".
 | Swanada (in-browser) | 10 Indic languages plus Indian English | In the browser, large download | Too heavy for a small pop-up |
 | Whisper in the browser (Transformers.js) | Weak on Indian languages | In the browser | Not accurate enough |
 
-Spoken test sentences (Hindi, Hindi-English mix, Tamil, Telugu, Marathi, Bengali, Malayalam) were written down
-correctly by Gemini 3.5 Transcribe in about 1.2 to 1.9 seconds each. The general Gemini model misheard names
+Spoken test sentences in Hindi, Hindi-English mix, Tamil, Telugu, Marathi and Bengali were written down
+correctly by Gemini 3.5 Transcribe in about 1.2 to 1.9 seconds each (a Malayalam one kept the names but changed the last word). The general Gemini model misheard names
 ("Hero MotoCorp" as "Hiromoto Carp"), so it is only a fallback.
