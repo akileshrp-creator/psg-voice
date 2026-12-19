@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speak to Atlas</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--ink:#1D1D1F;--muted:#6E6E73;--line:#E5E5EA;--soft:#F5F5F7;--bg:#fff;--red:#E5484D}
+  @media (prefers-color-scheme: dark){:root{--ink:#F5F5F7;--muted:#A1A1A6;--line:#38383A;--soft:#1C1C1E;--bg:#000}}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif}
+  main{display:flex;flex-direction:column;height:100%;padding:18px 18px 16px;gap:12px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+  select{font:inherit;font-size:13px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 10px}
+  .stage{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 2px}
+  .mic{width:84px;height:84px;border-radius:50%;border:0;cursor:pointer;background:var(--ink);color:var(--bg);display:grid;place-items:center;position:relative;transition:transform .15s}
+  .mic:active{transform:scale(.96)}
+  .mic.on{background:var(--red);color:#fff}
+  .mic.on::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--red);opacity:.5;animation:pulse 1.4s ease-out infinite}
+  @keyframes pulse{from{transform:scale(.9);opacity:.6}to{transform:scale(1.25);opacity:0}}
+  .state{font-size:13px;color:var(--muted);min-height:19px;text-align:center}
+  textarea{flex:1;min-height:120px;width:100%;resize:none;font:inherit;font-size:16px;line-height:1.5;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:12px 14px;outline:none}
+  textarea:focus{border-color:var(--muted)}
+  .row{display:flex;gap:8px}
+  .row button{flex:1;font:inherit;font-weight:600;border-radius:999px;padding:11px 14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  .row .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .row .go:disabled{opacity:.4;cursor:default}
+  .note{margin:0;font-size:12px;color:var(--muted);text-align:center}
+  .warn{background:#FFF4DE;color:#8A5A00;border-radius:12px;padding:10px 12px;font-size:13px;margin:0}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Speak to Atlas</h1>
+    <select id="lang" aria-label="Language you are speaking">
+      <option value="en-IN">English (India)</option>
+      <option value="hi-IN">Hindi</option>
+      <option value="ta-IN">Tamil</option>
+    </select>
+  </header>
+  <div class="stage">
+    <button class="mic" id="mic" type="button" aria-label="Start speaking" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+    </button>
+    <p class="state" id="state">Tap the mic and speak</p>
+  </div>
+  <textarea id="text" placeholder="Your words appear here as you speak. You can correct them before sending."></textarea>
+  <div class="row"><button type="button" id="cancel">Cancel</button><button type="button" class="go" id="send" disabled>Send to Atlas</button></div>
+  <p class="note">Speech is turned into text by your browser. Nothing is stored here.</p>
+</main>
+<script>
+// A small window that the PSG Gallery assistant (Atlas) opens, because pages inside Google Sites and Apps Script are
+// not allowed to use the microphone. It turns speech into text with the browser's own speech recognition and sends
+// the text back to the Atlas window that opened it. It keeps nothing.
+(function(){
+  const $ = id => document.getElementById(id);
+  // Atlas tells this window its own address in the link (#o=...). Text is sent only there, and only to a Google
+  // Apps Script page, so no other site can receive what is spoken.
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const back = hash.get('o') || '';
+  const okBack = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(back);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const saved = (() => {try{return localStorage.getItem('psg-voice-lang');}catch(e){return null;}})();
+  if(saved) $('lang').value = saved;
+  if(hash.get('lang')) $('lang').value = hash.get('lang');
+
+  if(!okBack || !window.opener){
+    $('state').innerHTML = '<span class="warn">Open this from the mic button in Atlas on the PSG Gallery site.</span>';
+    $('mic').disabled = true; return;
+  }
+  if(!SR){
+    $('state').innerHTML = '<span class="warn">This browser cannot turn speech into text. Please use Chrome or Edge.</span>';
+    $('mic').disabled = true;
+  }
+
+  let rec = null, on = false, done = '';
+  const text = $('text');
+  const sync = () => {$('send').disabled = !text.value.trim();};
+  text.addEventListener('input', () => {done = text.value; sync();});
+
+  function start(){
+    if(!SR) return;
+    rec = new SR();
+    rec.lang = $('lang').value; rec.continuous = true; rec.interimResults = true;
+    done = text.value ? text.value.replace(/\s*$/, ' ') : '';
+    rec.onresult = e => {
+      let fin = '', mid = '';
+      for(let i = e.resultIndex; i < e.results.length; i++){
+        const t = e.results[i][0].transcript;
+        if(e.results[i].isFinal) fin += t; else mid += t;
+      }
+      if(fin) done += fin.trim() + ' ';
+      text.value = (done + mid).replace(/\s+/g, ' ').trimStart();
+      sync();
+    };
+    rec.onerror = e => {
+      const why = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked. Allow it in the address bar (the mic icon), then tap the mic again.'
+        : e.error === 'no-speech' ? 'I did not hear anything. Tap the mic and try again.'
+        : e.error === 'network' ? 'Speech to text needs the internet. Check the connection and try again.'
+        : 'Something went wrong (' + e.error + '). Tap the mic to try again.';
+      $('state').textContent = why; stop();
+    };
+    rec.onend = () => {if(on){try{rec.start();}catch(e){stop();}}};
+    try{rec.start(); on = true;}catch(e){return;}
+    $('mic').classList.add('on'); $('mic').setAttribute('aria-pressed', 'true'); $('mic').setAttribute('aria-label', 'Stop');
+    $('state').textContent = 'Listening\u2026 tap again to stop';
+  }
+  function stop(){
+    on = false; if(rec){try{rec.stop();}catch(e){}}
+    $('mic').classList.remove('on'); $('mic').setAttribute('aria-pressed', 'false'); $('mic').setAttribute('aria-label', 'Start speaking');
+    if(/Listening/.test($('state').textContent)) $('state').textContent = text.value.trim() ? 'Check the text, then send it to Atlas' : 'Tap the mic and speak';
+  }
+  $('mic').addEventListener('click', () => on ? stop() : start());
+  $('lang').addEventListener('change', () => {try{localStorage.setItem('psg-voice-lang', $('lang').value);}catch(e){} if(on){stop(); start();}});
+  $('send').addEventListener('click', () => {
+    stop();
+    const t = text.value.trim(); if(!t) return;
+    try{window.opener.postMessage({type: 'psg-voice', text: t, lang: $('lang').value}, back);}catch(e){}
+    window.close();
+  });
+  $('cancel').addEventListener('click', () => {stop(); window.close();});
+  // Start listening straight away, so one tap on the mic in Atlas is enough.
+  if(SR) setTimeout(start, 250);
+})();
+</script>
+</body>
+</html>
