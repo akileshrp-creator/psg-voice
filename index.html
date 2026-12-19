@@ -124,7 +124,7 @@
   const mic = $('mic'), state = $('state'), heard = $('heard'), bars = [...$('bars').children];
   const say = msg => {state.textContent = msg;};
   const warn = msg => {state.innerHTML = '<span class="warn"></span>'; state.firstChild.textContent = msg;};
-  let pause = REQ ? 3000 : 2000, waitFor = 15000, waiting = null, live = false, holdTimer = null;
+  let pause = REQ ? 3000 : 2000, waitFor = 15000, waiting = null, live = false, holdTimer = null, chat = false;
   if(REQ){$('sub').textContent = 'Describe your PSG request'; $('note').textContent = 'Speak in English: client, what you need and by when. Pause for 3 seconds to send.';}
   if(!okBack || !window.opener){warn('Open this from the mic button in Atlas on the PSG Gallery site.'); mic.disabled = true; return;}
 
@@ -210,7 +210,11 @@
     if(phase === 'wait'){
       pre.push(f); if(pre.length > 16) pre.shift();          // about half a second kept from before the first word
       if(p >= POS){phase = 'maybe'; buf = pre.slice(); talk = 1; quiet = 0;}
-      else if(ms > waitFor){hold(); warn(live ? 'Still there? Tap the globe when you are ready to answer.' : 'I did not hear anything. Tap the globe and speak.');}
+      else if(ms > waitFor){
+        hold();
+        if(chat){say('Closing the mic. Tap the mic in Atlas whenever you need me.'); setTimeout(close, 2500);}
+        else warn(live ? 'Still there? Tap the globe when you are ready to answer.' : 'I did not hear anything. Tap the globe and speak.');
+      }
       return;
     }
     buf.push(f);
@@ -248,12 +252,12 @@
     try{ctx && ctx.close();}catch(e){}
     node = null; stream = null; an = null; ctx = null;
   }
-  function busy(msg){mic.classList.add('busy'); mic.disabled = true; say(msg || 'Atlas is noting that\u2026'); clearTimeout(waiting); waiting = setTimeout(() => {stopRec(); window.close();}, 45000);}
+  function busy(msg){mic.classList.add('busy'); mic.disabled = true; say(msg || 'Atlas is noting that\u2026'); clearTimeout(waiting); waiting = setTimeout(() => {stopRec(); window.close();}, 150000);}
   function finish(){
     if(!recording) return;
     const got = buf; hold();
     if(!voiced || !got.length){warn('I did not hear anything. Tap the globe and speak.'); return;}
-    $('opts').innerHTML = ''; busy(live ? 'Atlas is noting that\u2026' : 'Sending to Atlas\u2026');
+    $('opts').innerHTML = ''; busy(chat ? 'Atlas is answering\u2026' : live ? 'Atlas is noting that\u2026' : 'Sending to Atlas\u2026');
     try{window.opener.postMessage({type: 'psg-voice-audio', audio: toWav(got), mime: 'audio/wav', lang: 'en-IN', live: true}, back);}catch(e){}
   }
   function ready(){mic.classList.remove('busy'); mic.disabled = false;}
@@ -263,11 +267,11 @@
     if(e.origin !== back || !e.data) return;
     const d = e.data;
     if(d.type === 'psg-voice-next'){
-      clearTimeout(waiting); clearTimeout(holdTimer); live = true; ready(); hold(); showHeard(d.heard);
-      $('sub').textContent = 'Live \u00B7 answer as each question comes';
-      $('note').textContent = 'Just answer out loud. Say \u201Cskip\u201D for optional ones, or \u201Cstop\u201D to end. Nothing is kept here.';
+      clearTimeout(waiting); clearTimeout(holdTimer); live = true; chat = !!d.chat; ready(); hold(); showHeard(d.heard);
+      $('sub').textContent = chat ? 'Live \u00B7 ask as many questions as you like' : 'Live \u00B7 answer as each question comes';
+      $('note').textContent = chat ? 'Just ask out loud. Say \u201Cstop\u201D when you are done. Nothing is kept here.' : 'Just answer out loud. Say \u201Cskip\u201D for optional ones, or \u201Cstop\u201D to end. Nothing is kept here.';
       const card = $('qcard'); card.hidden = false; card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
-      $('qk').textContent = d.left > 1 ? 'Question \u00B7 ' + d.left + ' left' : d.left === 1 ? 'Last question' : 'Your request';
+      $('qk').textContent = chat ? 'Your next question' : d.left > 1 ? 'Question \u00B7 ' + d.left + ' left' : d.left === 1 ? 'Last question' : 'Your request';
       $('q').textContent = String(d.q || '').slice(0, 400);
       const op = $('opts'); op.innerHTML = '';
       (Array.isArray(d.opts) ? d.opts : []).slice(0, 20).concat(d.skip ? ['Skip'] : []).forEach(t => {
@@ -275,7 +279,7 @@
         b.addEventListener('click', () => {hold(); showHeard(b.textContent); op.innerHTML = ''; busy(); try{window.opener.postMessage({type: 'psg-voice', text: b.textContent, lang: 'en-IN', live: true}, back);}catch(e){}});
         op.appendChild(b);
       });
-      pause = d.long ? 3000 : 2000; waitFor = 25000;
+      pause = d.long ? 3000 : 2000; waitFor = chat ? 40000 : 25000;
       const go = () => {clearTimeout(holdTimer); holdTimer = null; record().then(() => {if(d.note) warn(d.note);});};
       if(d.wait){say('Atlas is asking\u2026'); holdTimer = setTimeout(go, 20000); window.__psgGo = go;}   // Atlas is reading the question out
       else {if(d.note) warn(d.note); holdTimer = setTimeout(go, d.note ? 900 : 350);}
@@ -305,7 +309,7 @@
   function on(v){mic.classList.toggle('on', v); $('bars').classList.toggle('on', v); $('live').classList.toggle('on', v); mic.setAttribute('aria-pressed', v ? 'true' : 'false'); mic.setAttribute('aria-label', v ? 'Stop and send' : 'Start speaking');}
   mic.addEventListener('click', () => {if(recording){if(voiced) finish(); else {hold(); say('Tap the globe and speak');}} else record();});
   $('send').addEventListener('click', () => {if(recording && voiced) finish();});
-  const close = () => {stopRec(); try{live && window.opener.postMessage({type: 'psg-voice-closed'}, back);}catch(e){} window.close();};
+  function close(){stopRec(); try{live && window.opener.postMessage({type: 'psg-voice-closed'}, back);}catch(e){} window.close();}
   $('cancel').addEventListener('click', close); $('end').addEventListener('click', close);
   document.addEventListener('keydown', e => {if(e.key === 'Escape') close();});
   // Start listening straight away, so one tap on the mic in Atlas is enough.
