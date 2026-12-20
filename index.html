@@ -139,7 +139,10 @@
   let hash = new URLSearchParams(location.hash.slice(1));
   try{ if(location.hash.length > 1) sessionStorage.setItem('atlas-voice', location.hash.slice(1)); else hash = new URLSearchParams(sessionStorage.getItem('atlas-voice') || ''); history.replaceState(null, '', location.pathname); }catch(e){}
   const back = hash.get('o') || '';
-  const okBack = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(back);
+  // Only the PSG Gallery's own page may open this window and receive what is said (checked 20 Dec 2026, version 93).
+  // If the gallery ever moves to a new Apps Script project, add its address here.
+  const ATLAS_PAGES = ['https://n-gtdwjimzsv4tqxdz4g6lka7ejylkf42wv7mwrmi-0lu-script.googleusercontent.com'];
+  const okBack = ATLAS_PAGES.indexOf(back) >= 0;
   const REQ = hash.get('m') === 'req';
   const SR = 16000, FR = 512, MS = FR / SR * 1000;   // the speech model takes 512 samples (32 ms) at a time
   const POS = 0.5, NEG = 0.35;                         // above POS is speech, below NEG is quiet
